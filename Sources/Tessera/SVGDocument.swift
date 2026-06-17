@@ -91,10 +91,6 @@ nonisolated enum SVGDocument {
             throw TesseraError.missingViewBox
         }
 
-        if delegate.regions.isEmpty && delegate.childRegions.isEmpty {
-            throw TesseraError.invalidSVGStructure(reason: "No elements with id attributes found")
-        }
-
         return ParseResult(
             viewBox: viewBox,
             regions: delegate.regions,
@@ -117,6 +113,7 @@ nonisolated private final class SVGParserDelegate: NSObject, XMLParserDelegate {
     private var seenIds: Set<String> = []
     private var childCounter: Int = 0
     private var orderCounter: Int = 0
+    private var anonCounter: Int = 0
     private let supportedElements: Set<String> = ["path", "circle", "rect", "ellipse", "polygon", "polyline"]
 
     private struct GroupContext {
@@ -135,6 +132,7 @@ nonisolated private final class SVGParserDelegate: NSObject, XMLParserDelegate {
                 attributes: [String: String]) {
         if elementName == "svg" {
             viewBox = parseViewBox(attributes["viewBox"])
+                ?? viewBoxFromDimensions(width: attributes["width"], height: attributes["height"])
             return
         }
 
@@ -173,25 +171,38 @@ nonisolated private final class SVGParserDelegate: NSObject, XMLParserDelegate {
             return
         }
 
-        guard let id = attributes["id"] else { return }
+        let id = attributes["id"]
+        let isInteractive: Bool
 
-        if seenIds.contains(id) {
-            warnings.append(.duplicateId(id))
-            return
+        if let id {
+            if seenIds.contains(id) {
+                warnings.append(.duplicateId(id))
+                return
+            }
+            seenIds.insert(id)
+            isInteractive = true
+        } else {
+            isInteractive = false
         }
-        seenIds.insert(id)
 
         guard supportedElements.contains(elementName) else {
-            warnings.append(.elementSkipped(elementId: id, reason: "Unsupported element '\(elementName)'"))
+            if let id {
+                warnings.append(.elementSkipped(elementId: id, reason: "Unsupported element '\(elementName)'"))
+            }
             return
         }
 
-        guard let path = buildPath(element: elementName, attributes: attributes, id: id) else {
+        let resolvedId = id ?? "_anon_\(anonCounter)"
+        if id == nil { anonCounter += 1 }
+
+        guard let path = buildPath(element: elementName, attributes: attributes, id: resolvedId) else {
             return
         }
 
         if path.isEmpty {
-            warnings.append(.emptyPath(elementId: id))
+            if isInteractive {
+                warnings.append(.emptyPath(elementId: resolvedId))
+            }
             return
         }
 
@@ -199,7 +210,7 @@ nonisolated private final class SVGParserDelegate: NSObject, XMLParserDelegate {
         let bounds = path.bounds
         let order = orderCounter
         orderCounter += 1
-        regions.append(SVGRegion(id: id, path: path, bounds: bounds, fillColor: fillColor, documentOrder: order))
+        regions.append(SVGRegion(id: resolvedId, path: path, bounds: bounds, fillColor: fillColor, documentOrder: order, isInteractive: isInteractive))
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String,
@@ -319,6 +330,11 @@ nonisolated private final class SVGParserDelegate: NSObject, XMLParserDelegate {
               let h = scanner.scanDouble() else { return nil }
 
         return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    private func viewBoxFromDimensions(width: String?, height: String?) -> CGRect? {
+        guard let w = cgFloat(width), let h = cgFloat(height), w > 0, h > 0 else { return nil }
+        return CGRect(x: 0, y: 0, width: w, height: h)
     }
 
     // MARK: - Helpers

@@ -5,7 +5,7 @@ An iOS library for rendering interactive SVG image maps using `CAShapeLayer`. Lo
 ## Requirements
 
 - iOS 16.0+
-- Swift 6.2+
+- Swift 6.0+
 
 ## Installation
 

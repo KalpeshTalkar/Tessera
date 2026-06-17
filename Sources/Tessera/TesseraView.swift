@@ -349,7 +349,7 @@ public final class TesseraView: UIView {
         configurePanGesture()
         configureHaptics()
 
-        delegate?.tesseraView(self, didFinishLoadingRegions: regions.map(\.id))
+        delegate?.tesseraView(self, didFinishLoadingRegions: regions.filter(\.isInteractive).map(\.id))
     }
 
     @MainActor
@@ -384,7 +384,7 @@ public final class TesseraView: UIView {
                 regions = newRegions
                 layerManager.buildLayers(for: regions, configuration: configuration)
                 applyCurrentTransform()
-                delegate?.tesseraView(self, didFinishLoadingRegions: regions.map(\.id))
+                delegate?.tesseraView(self, didFinishLoadingRegions: regions.filter(\.isInteractive).map(\.id))
             }
         }
 

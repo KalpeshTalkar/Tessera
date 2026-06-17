@@ -29,6 +29,7 @@ final class RegionLayerManager {
 
     private(set) var layerMap: [String: CAShapeLayer] = [:]
     private var regionFillColors: [String: UIColor] = [:]
+    private var interactiveIds: Set<String> = []
     private weak var parentLayer: CALayer?
 
     init(parentLayer: CALayer) {
@@ -61,8 +62,11 @@ final class RegionLayerManager {
             }
 
             shapeLayer.fillColor = fill.cgColor
-            shapeLayer.strokeColor = configuration.strokeColor.cgColor
-            shapeLayer.lineWidth = configuration.strokeWidth
+            if region.isInteractive {
+                shapeLayer.strokeColor = configuration.strokeColor.cgColor
+                shapeLayer.lineWidth = configuration.strokeWidth
+                interactiveIds.insert(region.id)
+            }
             shapeLayer.opacity = opacity
             if let below = insertBelow {
                 parent.insertSublayer(shapeLayer, below: below)
@@ -92,6 +96,7 @@ final class RegionLayerManager {
         configuration: TesseraConfiguration
     ) {
         guard let layer = layerMap[regionId] else { return }
+        guard interactiveIds.contains(regionId) else { return }
 
         let color: UIColor
         if selectedIds.contains(regionId) {
@@ -107,9 +112,9 @@ final class RegionLayerManager {
         layer.fillColor = color.cgColor
     }
 
-    /// Re-applies stroke color and width from the configuration to all layers.
+    /// Re-applies stroke color and width from the configuration to interactive layers.
     func updateStroke(configuration: TesseraConfiguration) {
-        for (_, layer) in layerMap {
+        for (id, layer) in layerMap where interactiveIds.contains(id) {
             layer.strokeColor = configuration.strokeColor.cgColor
             layer.lineWidth = configuration.strokeWidth
         }
@@ -130,6 +135,7 @@ final class RegionLayerManager {
         }
         layerMap.removeAll()
         regionFillColors.removeAll()
+        interactiveIds.removeAll()
     }
 
     /// Removes layers for the specified region ids only.
@@ -138,6 +144,7 @@ final class RegionLayerManager {
             layerMap[id]?.removeFromSuperlayer()
             layerMap[id] = nil
             regionFillColors[id] = nil
+            interactiveIds.remove(id)
         }
     }
 
@@ -146,9 +153,10 @@ final class RegionLayerManager {
         layerMap[id] != nil
     }
 
-    /// Returns the id of the topmost region whose transformed path contains `point`.
+    /// Returns the id of the topmost interactive region whose transformed path contains `point`.
     func hitTest(point: CGPoint, regions: [SVGRegion]) -> String? {
         for region in regions.reversed() {
+            guard region.isInteractive else { continue }
             guard let path = layerMap[region.id]?.path else { continue }
             if path.boundingBoxOfPath.contains(point) && path.contains(point) {
                 return region.id

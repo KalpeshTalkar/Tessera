@@ -26,7 +26,7 @@ import UIKit
 
 /// A parsed SVG element ready for rendering as a `CAShapeLayer`.
 public struct SVGRegion {
-    /// Unique identifier from the SVG `id` attribute or a synthetic id for unnamed children.
+    /// Unique identifier from the SVG `id` attribute or a synthetic id for unnamed elements.
     public let id: String
     /// The vector path in SVG coordinate space (pre-transform).
     public let path: UIBezierPath
@@ -40,8 +40,10 @@ public struct SVGRegion {
     public let fillColor: UIColor?
     /// Position in the SVG source — used to maintain correct z-order when rendering layers.
     public let documentOrder: Int
+    /// Whether this region responds to tap/selection. `false` for elements without an SVG `id`.
+    public let isInteractive: Bool
 
-    internal init(id: String, path: UIBezierPath, bounds: CGRect, isGroup: Bool = false, parentGroupId: String? = nil, fillColor: UIColor? = nil, documentOrder: Int = 0) {
+    internal init(id: String, path: UIBezierPath, bounds: CGRect, isGroup: Bool = false, parentGroupId: String? = nil, fillColor: UIColor? = nil, documentOrder: Int = 0, isInteractive: Bool = true) {
         self.id = id
         self.path = path
         self.bounds = bounds
@@ -49,5 +51,6 @@ public struct SVGRegion {
         self.parentGroupId = parentGroupId
         self.fillColor = fillColor
         self.documentOrder = documentOrder
+        self.isInteractive = isInteractive
     }
 }
